@@ -16,8 +16,10 @@
 package com.braintribe.gwt.genericmodel.client;
 
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.braintribe.gwt.genericmodel.client.reflect.AbstractGwtGenericModelTypeReflection;
+import com.braintribe.model.generic.ContextValue;
 import com.braintribe.model.generic.GenericEntity;
 import com.braintribe.model.generic.reflection.AbstractGmPlatform;
 import com.braintribe.model.generic.reflection.EntityType;
@@ -52,6 +54,43 @@ public class GwtGmPlatform extends AbstractGmPlatform {
 	public String newUuid() {
 		return S4() + S4() + "-" + S4() + "-4" + 
 				S4().substring(0,3) + "-" + S4() + "-" + S4() + S4() + S4();
+	}
+
+	@Override
+	public <T> ContextValue<T> newContextValue() {
+		return new SingleThreadedContextValue<>();
+	}
+
+	private static class SingleThreadedContextValue<T> implements ContextValue<T> {
+		private boolean bound;
+		private T value;
+
+		@Override
+		public boolean isBound() {
+			return bound;
+		}
+
+		@Override
+		public T get() {
+			if (!bound)
+				throw new IllegalStateException("Context value is not bound");
+
+			return value;
+		}
+
+		@Override
+		public <R> R bind(T boundValue, Supplier<? extends R> action) {
+			boolean previousBound = bound;
+			T previousValue = value;
+			bound = true;
+			value = boundValue;
+			try {
+				return action.get();
+			} finally {
+				bound = previousBound;
+				value = previousValue;
+			}
+		}
 	}
 
 	public static native String S4() /*-{

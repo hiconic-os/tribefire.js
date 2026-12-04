@@ -17,7 +17,9 @@ package com.braintribe.model.jvm.reflection;
 
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
+import com.braintribe.model.generic.ContextValue;
 import com.braintribe.model.generic.GenericEntity;
 import com.braintribe.model.generic.reflection.AbstractGmPlatform;
 import com.braintribe.model.generic.reflection.EntityType;
@@ -43,6 +45,33 @@ public class JvmGmPlatform extends AbstractGmPlatform {
 	@Override
 	public String newUuid() {
 		return UUID.randomUUID().toString();
+	}
+
+	@Override
+	public <T> ContextValue<T> newContextValue() {
+		return new ContextValue<T>() {
+			private boolean bound;
+			private T value;
+
+			@Override public boolean isBound() { return bound; }
+			@Override public T get() {
+				if (!bound)
+					throw new IllegalStateException("Context value is not bound");
+				return value;
+			}
+			@Override public <R> R bind(T boundValue, Supplier<? extends R> action) {
+				boolean previousBound = bound;
+				T previousValue = value;
+				bound = true;
+				value = boundValue;
+				try {
+					return action.get();
+				} finally {
+					bound = previousBound;
+					value = previousValue;
+				}
+			}
+		};
 	}
 
 	@Override
